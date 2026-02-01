@@ -1,0 +1,275 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Be My Valentine?</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+
+  <style>
+    body {
+      margin: 0;
+      height: 100vh;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      font-family: Arial, sans-serif;
+      background: linear-gradient(135deg, #ff9a9e, #fad0c4);
+      overflow: hidden;
+    }
+
+    .container {
+      text-align: center;
+      padding: 16px;
+    }
+
+    h1 {
+      font-size: 2.5rem;
+      color: #fff;
+      margin: 0 0 30px 0;
+      text-shadow: 0 6px 20px rgba(0,0,0,0.2);
+    }
+
+    .buttons {
+      position: relative;
+      height: 220px;
+      width: min(520px, 92vw);
+      margin: 0 auto;
+    }
+
+    #yesBtn {
+      font-size: 2rem;
+      padding: 18px 62px;
+      border: none;
+      border-radius: 50px;
+      background-color: #ff4d6d;
+      color: white;
+      cursor: pointer;
+      box-shadow: 0 10px 20px rgba(0,0,0,0.2);
+      transition: transform 0.08s ease;
+    }
+
+    #yesBtn:active {
+      transform: scale(0.98);
+    }
+
+    #noBtn {
+      position: absolute;
+      font-size: 1.2rem;
+      padding: 12px 30px;
+      border: none;
+      border-radius: 40px;
+      background-color: #444;
+      color: white;
+      cursor: pointer;
+      left: 50%;
+      top: 130px;
+      transform: translateX(-50%);
+      user-select: none;
+      -webkit-tap-highlight-color: transparent;
+      touch-action: manipulation;
+    }
+
+    /* Response text */
+    #response {
+      margin-top: 22px;
+      font-size: 1.6rem;
+      color: #fff;
+      min-height: 2.2em;
+      opacity: 0;
+      transform: translateY(6px);
+      transition: opacity 0.25s ease, transform 0.25s ease;
+      text-shadow: 0 6px 20px rgba(0,0,0,0.2);
+    }
+
+    #response.show {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    /* Canvas sits on top for confetti */
+    #confettiCanvas {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100vh;
+      pointer-events: none;
+      z-index: 999;
+    }
+  </style>
+</head>
+
+<body>
+  <canvas id="confettiCanvas"></canvas>
+
+  <div class="container">
+    <h1>Iren, will you be my Valentine? 💘</h1>
+
+    <div class="buttons">
+      <button id="yesBtn">YES 💖</button>
+      <button id="noBtn">NO 🙃</button>
+    </div>
+
+    <div id="response"></div>
+  </div>
+
+  <script>
+    // -------------------------
+    // NO button runs away
+    // -------------------------
+    const noBtn = document.getElementById("noBtn");
+
+    function clamp(n, min, max) {
+      return Math.max(min, Math.min(max, n));
+    }
+
+    function moveNoButton() {
+      const btnW = noBtn.offsetWidth;
+      const btnH = noBtn.offsetHeight;
+
+      // Keep it inside viewport with some padding
+      const pad = 12;
+      const maxX = window.innerWidth - btnW - pad;
+      const maxY = window.innerHeight - btnH - pad;
+
+      const x = Math.random() * maxX + pad;
+      const y = Math.random() * maxY + pad;
+
+      noBtn.style.left = `${clamp(x, pad, maxX)}px`;
+      noBtn.style.top = `${clamp(y, pad, maxY)}px`;
+    }
+
+    // Desktop: hover
+    noBtn.addEventListener("mouseenter", moveNoButton);
+
+    // Mobile: touch attempt
+    noBtn.addEventListener("touchstart", (e) => {
+      e.preventDefault();
+      moveNoButton();
+    }, { passive: false });
+
+    // Some mobile browsers still fire click; catch it too
+    noBtn.addEventListener("click", (e) => {
+      e.preventDefault();
+      moveNoButton();
+    });
+
+    // -------------------------
+    // YES response + Confetti
+    // -------------------------
+    const yesBtn = document.getElementById("yesBtn");
+    const response = document.getElementById("response");
+
+    yesBtn.addEventListener("click", () => {
+      response.textContent = "YAYYYYY Iren!!! 💕 You just made my heart explode 💓";
+      response.classList.add("show");
+      launchConfetti(1800); // duration in ms
+    });
+
+    // -------------------------
+    // Confetti (no libraries)
+    // -------------------------
+    const canvas = document.getElementById("confettiCanvas");
+    const ctx = canvas.getContext("2d");
+
+    function resizeCanvas() {
+      canvas.width = Math.floor(window.innerWidth * devicePixelRatio);
+      canvas.height = Math.floor(window.innerHeight * devicePixelRatio);
+      canvas.style.width = "100vw";
+      canvas.style.height = "100vh";
+      ctx.setTransform(devicePixelRatio, 0, 0, devicePixelRatio, 0, 0);
+    }
+    window.addEventListener("resize", resizeCanvas);
+    resizeCanvas();
+
+    let confettiPieces = [];
+    let confettiAnimationId = null;
+
+    function random(min, max) {
+      return Math.random() * (max - min) + min;
+    }
+
+    function makeConfettiPiece() {
+      const w = random(6, 12);
+      const h = random(8, 18);
+      return {
+        x: random(0, window.innerWidth),
+        y: random(-40, -10),
+        w,
+        h,
+        vx: random(-2.5, 2.5),
+        vy: random(3, 7),
+        rot: random(0, Math.PI * 2),
+        vr: random(-0.2, 0.2),
+        color: `hsl(${Math.floor(random(0, 360))}, 90%, 60%)`,
+        alpha: 1,
+        fade: random(0.004, 0.01)
+      };
+    }
+
+    function drawConfetti() {
+      ctx.clearRect(0, 0, window.innerWidth, window.innerHeight);
+
+      for (const p of confettiPieces) {
+        ctx.save();
+        ctx.globalAlpha = p.alpha;
+        ctx.translate(p.x, p.y);
+        ctx.rotate(p.rot);
+        ctx.fillStyle = p.color;
+        ctx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h);
+        ctx.restore();
+      }
+    }
+
+    function updateConfetti() {
+      for (const p of confettiPieces) {
+        p.x += p.vx;
+        p.y += p.vy;
+        p.rot += p.vr;
+
+        p.vx *= 0.99;
+        p.vy += 0.06; // gravity
+
+        if (p.y > window.innerHeight * 0.2) {
+          p.alpha = Math.max(0, p.alpha - p.fade);
+        }
+
+        if (p.x < -20) p.x = window.innerWidth + 20;
+        if (p.x > window.innerWidth + 20) p.x = -20;
+      }
+
+      confettiPieces = confettiPieces.filter(p => p.alpha > 0 && p.y < window.innerHeight + 60);
+    }
+
+    function animateConfetti() {
+      updateConfetti();
+      drawConfetti();
+
+      if (confettiPieces.length > 0) {
+        confettiAnimationId = requestAnimationFrame(animateConfetti);
+      } else {
+        cancelAnimationFrame(confettiAnimationId);
+        confettiAnimationId = null;
+        ctx.clearRect(0, 0, window.innerWidth, window.innerHeight);
+      }
+    }
+
+    function launchConfetti(durationMs = 1500) {
+      const burstCount = 160;
+      for (let i = 0; i < burstCount; i++) {
+        confettiPieces.push(makeConfettiPiece());
+      }
+
+      if (!confettiAnimationId) animateConfetti();
+
+      const start = performance.now();
+      function addBursts(now) {
+        if (now - start < durationMs) {
+          for (let i = 0; i < 18; i++) confettiPieces.push(makeConfettiPiece());
+          requestAnimationFrame(addBursts);
+        }
+      }
+      requestAnimationFrame(addBursts);
+    }
+  </script>
+</body>
+</html>
